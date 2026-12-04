@@ -54,4 +54,4 @@ jobs:
           aws-region: ap-south-1
 
       - name: Deploy Lambda to AWS
-        run: ./build.sh lambda
+        run: bash ./build.sh lambda
