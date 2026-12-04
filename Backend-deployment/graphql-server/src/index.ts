@@ -1,3 +1,6 @@
+// 
+
+
 import { ApolloServer } from '@apollo/server';
 import { expressMiddleware } from '@apollo/server/express4';
 import express from 'express';
@@ -17,13 +20,31 @@ const typeDefs = `#graphql
     count: Int!
   }
 
+  input CreateEmployeeInput {
+    name: String!
+    email: String!
+    department: String!
+  }
+
   type Query {
     employees(search: String, limit: Int, offset: Int): [Employee!]!
     employeeStats: [DepartmentStat!]!
   }
+
+  type Mutation {
+    createEmployee(input: CreateEmployeeInput!): Employee!
+  }
 `;
 
 type Row = { id: number; name: string; email: string; department: string; created_at: Date };
+
+const toEmployee = (r: Row) => ({
+  id: String(r.id),
+  name: r.name,
+  email: r.email,
+  department: r.department,
+  createdAt: r.created_at.toISOString(),
+});
 
 const resolvers = {
   Query: {
@@ -37,13 +58,7 @@ const resolvers = {
           ORDER BY id LIMIT $2 OFFSET $3`,
         [search, limit, offset],
       );
-      return rows.map((r) => ({
-        id: String(r.id),
-        name: r.name,
-        email: r.email,
-        department: r.department,
-        createdAt: r.created_at.toISOString(),
-      }));
+      return rows.map(toEmployee);
     },
 
     employeeStats: async () => {
@@ -51,6 +66,26 @@ const resolvers = {
         'SELECT department, COUNT(*) AS count FROM employees GROUP BY department ORDER BY department',
       );
       return rows.map((r) => ({ department: r.department, count: Number(r.count) }));
+    },
+  },
+
+  Mutation: {
+    createEmployee: async (
+      _: unknown,
+      args: { input: { name: string; email: string; department: string } },
+    ) => {
+      const { name, email, department } = args.input;
+      try {
+        const { rows } = await (await getPool()).query<Row>(
+          `INSERT INTO employees (name, email, department)
+           VALUES ($1, $2, $3) RETURNING *`,
+          [name, email, department],
+        );
+        return toEmployee(rows[0]);
+      } catch (err: any) {
+        if (err.code === '23505') throw new Error('Email already exists'); // UNIQUE violation
+        throw err;
+      }
     },
   },
 };
