@@ -140,17 +140,19 @@ jobs:
     needs: build
 
     steps:
-      - name: Download Source Code
-        uses: actions/download-artifact@v4
-        with:
-          name: lambda-source
-          path: .
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
 
-      - name: Download Build Artifacts
-        uses: actions/download-artifact@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          name: lambda-build
-          path: Backend-deployment/lambda/.aws-sam/build/
+          node-version: '22'
+
+      - name: Install esbuild
+        run: npm install --global esbuild
+
+      - name: Verify esbuild
+        run: esbuild --version
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
