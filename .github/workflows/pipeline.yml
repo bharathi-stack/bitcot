@@ -1,0 +1,76 @@
+
+name: Lambda CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'Backend-deployment/lambda/**'
+      - 'build.sh'
+
+jobs:
+
+  # 1. SOURCE
+  source:
+    name: Source
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+  # 2. BUILD
+  build:
+    name: Build Lambda
+    needs: source
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install Lambda Dependencies
+        working-directory: Backend-deployment/lambda
+        run: npm ci
+
+      - name: Setup AWS SAM
+        uses: aws-actions/setup-sam@v2
+        with:
+          use-installer: true
+
+      - name: Build Lambda
+        working-directory: Backend-deployment/lambda
+        run: sam build --template-file template.yaml
+
+  # 3. DEPLOY
+  deploy:
+    name: Deploy Lambda
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ap-south-1
+
+      - name: Deploy Lambda
+        run: |
+          chmod +x build.sh
+          ./build.sh lambda
