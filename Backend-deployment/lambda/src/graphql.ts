@@ -145,7 +145,7 @@ async function forward<T>(query: string, variables: Record<string, unknown>): Pr
 
 const rootValue = {
   // ---- Queries ----
-  hello: () => 'Hello from Lambda GraphQL 🚀', // served directly by Lambda
+  hello: () => 'Hello from Lambda GraphQL test 🚀', // served directly by Lambda
 
   employees: async (args: { search?: string; limit?: number; offset?: number }) =>
     (

@@ -15,7 +15,7 @@ async function graphql(query, variables = {}) {
 }
 
 export default function App() {
-  const [output, setOutput] = useState("Click the button to call the API...");
+  const [output, setOutput] = useState("Click the button to call the APIs...");
   const [loading, setLoading] = useState(false);
 
   const callApi = async () => {
