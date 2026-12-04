@@ -7,6 +7,7 @@ on:
     paths:
       - 'Backend-deployment/lambda/**'
       - 'build.sh'
+      - '.github/workflows/pipeline.yml'
 
 jobs:
   deploy:
@@ -28,6 +29,12 @@ jobs:
       - name: Install Lambda Dependencies
         working-directory: Backend-deployment/lambda
         run: npm ci
+
+      - name: Install esbuild
+        run: npm install --global esbuild
+
+      - name: Verify esbuild
+        run: esbuild --version
 
       - name: Setup AWS SAM
         uses: aws-actions/setup-sam@v2
