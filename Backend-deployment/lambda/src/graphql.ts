@@ -1,4 +1,4 @@
-import type { APIGatewayProxyHandlerV2 } from 'aws-lambda';
+import type { APIGatewayProxyHandlerV2 } from 'aws-lambda';    
 import { buildSchema, graphql } from 'graphql';
 
 const schema = buildSchema(`
