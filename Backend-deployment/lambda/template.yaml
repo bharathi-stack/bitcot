@@ -1,0 +1,70 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Simple GraphQL Lambda + HTTP API
+
+Parameters:
+  ProjectName:
+    Type: String
+  Stage:
+    Type: String
+    Default: dev
+  PrivateSubnet1Id:
+    Type: AWS::EC2::Subnet::Id
+  PrivateSubnet2Id:
+    Type: AWS::EC2::Subnet::Id
+  LambdaSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  EcsGraphqlUrl:
+    Type: String
+    Description: Internal ALB URL, e.g. http://internal-xxxx.ap-south-1.elb.amazonaws.com (no trailing slash, no /graphql)
+  AllowedOrigin:
+    Type: String
+    Default: '*'
+
+Resources:
+  HttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: !Ref Stage
+      CorsConfiguration:
+        AllowOrigins:
+          - !Ref AllowedOrigin
+        AllowHeaders: [content-type, authorization]
+        AllowMethods: [POST, OPTIONS]
+
+  GraphqlFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2022
+        Sourcemap: true
+        EntryPoints: [src/graphql.ts]
+    Properties:
+      FunctionName: !Sub '${ProjectName}-graphql'
+      CodeUri: .
+      Handler: graphql.handler
+      Runtime: nodejs22.x
+      Architectures: [arm64]
+      MemorySize: 256
+      Timeout: 15
+      VpcConfig:
+        SecurityGroupIds: [!Ref LambdaSecurityGroupId]
+        SubnetIds:
+          - !Ref PrivateSubnet1Id
+          - !Ref PrivateSubnet2Id
+      Environment:
+        Variables:
+          ECS_GRAPHQL_URL: !Ref EcsGraphqlUrl
+      Events:
+        GraphqlPost:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref HttpApi
+            Path: /graphql
+            Method: POST
+
+Outputs:
+  HttpApiUrl:
+    Value: !Sub 'https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com/${Stage}/graphql'

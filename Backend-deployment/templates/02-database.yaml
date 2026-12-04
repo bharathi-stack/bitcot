@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: RDS PostgreSQL in private subnets, credentials in Secrets Manager
+
+Parameters:
+  ProjectName:
+    Type: String
+  PrivateSubnetIds:
+    Type: List<AWS::EC2::Subnet::Id>
+  DbSecurityGroupId:
+    Type: AWS::EC2::SecurityGroup::Id
+  DBName:
+    Type: String
+    Default: employees
+  DBUsername:
+    Type: String
+    Default: dbadmin
+  InstanceClass:
+    Type: String
+    Default: db.t3.micro
+  EnableReadReplica:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+
+Conditions:
+  CreateReplica: !Equals [!Ref EnableReadReplica, 'true']
+
+Resources:
+  DbSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub '${ProjectName}/db-credentials'
+      Description: RDS master credentials
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"username":"${DBUsername}"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludeCharacters: '"@/\'
+
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Private subnets for RDS
+      SubnetIds: !Ref PrivateSubnetIds
+
+  DbInstance:
+    Type: AWS::RDS::DBInstance
+    # Assessment project: delete cleanly instead of keeping a final snapshot.
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      DBInstanceClass: !Ref InstanceClass
+      Engine: postgres
+      EngineVersion: '18'
+      AllocatedStorage: '20'
+      MaxAllocatedStorage: 100        # storage auto scaling
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: !Ref DBName
+      MasterUsername: !Sub '{{resolve:secretsmanager:${DbSecret}:SecretString:username}}'
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DbSecret}:SecretString:password}}'
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      VPCSecurityGroups:
+        - !Ref DbSecurityGroupId
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 1
+      DeletionProtection: false
+      AutoMinorVersionUpgrade: true
+      EnableCloudwatchLogsExports:
+        - postgresql
+
+  # Adds host/port/dbname to the secret so apps need just one secret
+  DbSecretAttachment:
+    Type: AWS::SecretsManager::SecretTargetAttachment
+    Properties:
+      SecretId: !Ref DbSecret
+      TargetId: !Ref DbInstance
+      TargetType: AWS::RDS::DBInstance
+
+  ReadReplica:
+    Type: AWS::RDS::DBInstance
+    Condition: CreateReplica
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+    Properties:
+      SourceDBInstanceIdentifier: !Ref DbInstance
+      DBInstanceClass: !Ref InstanceClass
+      PubliclyAccessible: false
+      VPCSecurityGroups:
+        - !Ref DbSecurityGroupId
+
+Outputs:
+  DbSecretArn:
+    Value: !Ref DbSecret
+  DbEndpoint:
+    Value: !GetAtt DbInstance.Endpoint.Address
+  DbInstanceId:
+    Value: !Ref DbInstance

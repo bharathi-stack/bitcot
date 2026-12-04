@@ -1,0 +1,6 @@
+.env
+node_modules/
+dist/
+.aws-sam/
+.last-image-tag
+react-app/.env.production
