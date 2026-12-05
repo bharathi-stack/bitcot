@@ -28,6 +28,14 @@
 //       created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 //     )`);
 
+//   // Demo data so the first query returns something. Safe to re-run.
+//   await p.query(`
+//     INSERT INTO employees (name, email, department) VALUES
+//       ('Asha',  'asha@example.com',  'Engineering'),
+//       ('Ravi',  'ravi@example.com',  'HR'),
+//       ('Meena', 'meena@example.com', 'Finance')
+//     ON CONFLICT (email) DO NOTHING`);
+
 //   pool = p;
 //   return p;
 // }
@@ -67,7 +75,6 @@ export async function getPool(): Promise<Pool> {
       created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
     )`);
 
-  // Demo data so the first query returns something. Safe to re-run.
   await p.query(`
     INSERT INTO employees (name, email, department) VALUES
       ('Asha',  'asha@example.com',  'Engineering'),
@@ -75,8 +82,28 @@ export async function getPool(): Promise<Pool> {
       ('Meena', 'meena@example.com', 'Finance')
     ON CONFLICT (email) DO NOTHING`);
 
+  console.log(`[ECS][startup] connected to RDS host=${s.host} db=${s.dbname}`);
   pool = p;
   return p;
+}
+
+/** Runs a query on RDS and logs it with the request id and duration. */
+export async function runQuery<T extends Record<string, any>>(
+  requestId: string,
+  label: string,
+  sql: string,
+  params: unknown[] = [],
+) {
+  const started = Date.now();
+  console.log(`[ECS][${requestId}] -> RDS ${label}`);
+  try {
+    const result = await (await getPool()).query<T>(sql, params);
+    console.log(`[ECS][${requestId}] <- RDS ${label} OK, ${result.rowCount} row(s), ${Date.now() - started}ms`);
+    return result;
+  } catch (err: any) {
+    console.error(`[ECS][${requestId}] <- RDS ${label} FAILED: ${err.message}`);
+    throw err;
+  }
 }
 
 export async function closePool(): Promise<void> {
