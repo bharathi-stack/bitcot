@@ -118,7 +118,7 @@ export default function App() {
 
   return (
     <div style={{ fontFamily: "sans-serif", padding: 24, maxWidth: 800 }}>
-      <h1>Welcome to AWS CFT templete!</h1>
+      <h1>Testing the cicd flow</h1>
       <h2>Hosted on AWS S3 + CloudFront</h2>
       {hello && <p><b>Lambda says:</b> {hello}</p>}
 
