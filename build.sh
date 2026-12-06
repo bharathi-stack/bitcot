@@ -312,11 +312,11 @@ destroy_all() {
 preflight
 case "${1:-all}" in
   all)
-    deploy_network
-    deploy_database
-    deploy_ecr
-    build_and_push_image
-    deploy_ecs
+    # deploy_network
+    # deploy_database
+    # deploy_ecr
+    # build_and_push_image
+    # deploy_ecs
     deploy_lambda
     deploy_monitoring
     deploy_frontend
